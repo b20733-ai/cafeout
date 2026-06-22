@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>카페아웃 - 개발자용 데이터 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans min-h-screen p-4 flex flex-col items-center justify-center">
+
+    <div class="w-full max-w-md bg-slate-800 rounded-2xl shadow-2xl p-6 border border-slate-700 space-y-6">
+        <div>
+            <div class="flex justify-between items-center">
+                <h1 class="text-xl font-black text-amber-400">🛠️ 카페아웃 전용 시뮬레이터</h1>
+                <span class="bg-red-500/10 text-red-400 border border-red-500/20 text-[10px] px-2 py-0.5 rounded font-bold">어드민 모드</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">앱과 데이터를 공유하는 별도의 관리자 패널입니다.</p>
+        </div>
+
+        <hr class="border-slate-700">
+
+        <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-300">1. 데이터를 조작할 대상 아이디 입력</label>
+            <div class="flex space-x-2">
+                <input type="text" id="targetId" placeholder="예: user1" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs outline-none focus:border-amber-400">
+                <button onclick="checkUser()" class="bg-amber-600 hover:bg-amber-500 text-slate-900 font-bold px-4 py-2 rounded-xl text-xs transition-colors">
+                    조회
+                </button>
+            </div>
+            <div id="userInfoArea" class="text-[11px] text-slate-400 bg-slate-900/50 p-2.5 rounded-lg border border-slate-800 hidden relative">
+                </div>
+        </div>
+
+        <div class="space-y-2 opacity-50 pointer-events-none" id="coinSection">
+            <label class="block text-xs font-bold text-slate-300">2. 코인 개수 임의 변경</label>
+            <div class="flex space-x-2">
+                <input type="number" id="coinInput" placeholder="원하는 코인 개수" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl p-2.5 text-xs outline-none focus:border-amber-400">
+                <button onclick="updateCoin()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors">
+                    적용
+                </button>
+            </div>
+        </div>
+
+        <div class="space-y-3 opacity-50 pointer-events-none" id="historySection">
+            <div>
+                <label class="block text-xs font-bold text-slate-300">3. 과거 기록 랜덤 생성 시뮬레이션</label>
+                <p class="text-[10px] text-slate-400 mt-0.5">최근 30일간의 달력 및 그래프를 채우기 위한 랜덤 더미 데이터를 생성합니다.</p>
+            </div>
+            <button onclick="generateRandomHistory()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold p-3 rounded-xl text-xs transition-colors shadow-md">
+                🎲 최근 30일 과거 데이터 무작위 생성하기
+            </button>
+        </div>
+
+        <hr class="border-slate-700">
+
+        <div class="space-y-2">
+            <label class="block text-xs font-bold text-red-400">⚠️ 데이터 마스터 초기화 영역</label>
+            <p class="text-[10px] text-slate-400 leading-relaxed">로컬스토리지 내에 생성된 모든 사용자 계정 정보, 코인, 인벤토리, 카페인 복용 내역을 완전히 공장 초기화 상태로 영구 삭제합니다.</p>
+            <button onclick="resetAllApplicationData()" class="w-full bg-rose-700 hover:bg-rose-600 text-white font-bold p-2.5 rounded-xl text-xs transition-colors border border-rose-500/30">
+                💥 카페아웃 모든 계정 및 데이터 전체 초기화
+            </button>
+        </div>
+
+        <div class="text-[10px] text-slate-500 text-center pt-2">
+            ※ 주의: 데이터 조작 및 초기화 후 카페아웃 앱 화면을 <b>새로고침(F5)</b>해야 바뀐 상태가 최종 반영됩니다.
+        </div>
+    </div>
+
+    <script>
+        const sampleDrinks = [
+            { brand: '스타벅스', name: '카페 아메리카노 (Tall)', caffeine: 150 },
+            { brand: '메가커피', name: '아메리카노 (ICE)', caffeine: 193 },
+            { brand: '빽다방', name: '앗!메리카노 (ICE)', caffeine: 237 },
+            { brand: '컴포즈커피', name: '카페라떼', caffeine: 156 },
+            { brand: '더벤티', name: '믹스커피', caffeine: 250 },
+            { brand: '투썸플레이스', name: '카페 아메리카노 (L)', caffeine: 255 },
+            { brand: '몬스터에너지', name: '몬스터 에너지 오리지널', caffeine: 100 }
+        ];
+
+        let allUsers = {};
+        let activeId = "";
+
+        function checkUser() {
+            allUsers = JSON.parse(localStorage.getItem('caffeine_out_users') || '{}');
+            const idInput = document.getElementById('targetId').value.trim();
+
+            if(!idInput) {
+                alert("아이디를 입력해 주세요.");
+                return;
+            }
+
+            if(!allUsers[idInput]) {
+                alert(`'${idInput}' 계정을 찾을 수 없습니다.`);
+                resetSections();
+                return;
+            }
+
+            activeId = idInput;
+            const user = allUsers[activeId];
+
+            const infoArea = document.getElementById('userInfoArea');
+            infoArea.classList.remove('hidden');
+            infoArea.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        📌 <b>확인된 유저 정보</b><br>
+                        - 닉네임: <span class="text-amber-400">${user.nickname}</span><br>
+                        - 강아지 이름: <span class="text-amber-400">${user.petName || '설정 전'}</span><br>
+                        - 현재 코인: <span class="text-emerald-400 font-bold">${user.coins}개</span>
+                    </div>
+                    <button onclick="deleteSingleUser()" class="bg-red-900/50 hover:bg-red-800 border border-red-700/50 text-red-200 text-[10px] px-2 py-1 rounded font-bold transition-colors">
+                        이 계정만 삭제
+                    </button>
+                </div>
+            `;
+
+            document.getElementById('coinInput').value = user.coins;
+            document.getElementById('coinSection').classList.remove('opacity-50', 'pointer-events-none');
+            document.getElementById('historySection').classList.remove('opacity-50', 'pointer-events-none');
+        }
+
+        function resetSections() {
+            activeId = "";
+            document.getElementById('userInfoArea').classList.add('hidden');
+            document.getElementById('coinSection').classList.add('opacity-50', 'pointer-events-none');
+            document.getElementById('historySection').classList.add('opacity-50', 'pointer-events-none');
+        }
+
+        // 1. 코인 개수 임의 설정
+        function updateCoin() {
+            if(!activeId) return;
+            const targetCoin = parseInt(document.getElementById('coinInput').value);
+            if(isNaN(targetCoin) || targetCoin < 0) {
+                alert("올바른 코인 개수를 입력하세요.");
+                return;
+            }
+
+            allUsers[activeId].coins = targetCoin;
+            localStorage.setItem('caffeine_out_users', JSON.stringify(allUsers));
+            
+            alert(`🪙 코인이 ${targetCoin}개로 변경되었습니다.`);
+            checkUser(); 
+        }
+
+        // 2. 과거 30일 랜덤 시뮬레이션 데이터 빌드업
+        function generateRandomHistory() {
+            if(!activeId) return;
+            if(!confirm("최근 30일간의 데이터가 무작위로 작성됩니다. 진행하시겠습니까?")) return;
+
+            const user = allUsers[activeId];
+            const today = new Date();
+
+            for(let i = 30; i >= 0; i--) {
+                let loopDate = new Date(today);
+                loopDate.setDate(today.getDate() - i);
+
+                const y = loopDate.getFullYear();
+                const m = String(loopDate.getMonth() + 1).padStart(2, '0');
+                const d = String(loopDate.getDate()).padStart(2, '0');
+                const dateKey = `${y}-${m}-${d}`;
+
+                const drinkCount = Math.floor(Math.random() * 4); 
+                let dailyTotalCaffeine = 0;
+                let dailyLogs = [];
+
+                for(let j = 0; j < drinkCount; j++) {
+                    const randomDrink = sampleDrinks[Math.floor(Math.random() * sampleDrinks.length)];
+                    const randomRatio = (Math.floor(Math.random() * 10) + 1) * 10; 
+                    const calculatedCaffeine = Math.round((randomDrink.caffeine * randomRatio) / 100);
+
+                    dailyTotalCaffeine += calculatedCaffeine;
+                    dailyLogs.push({
+                        brand: randomDrink.brand,
+                        name: randomDrink.name,
+                        ratio: randomRatio,
+                        calculatedCaffeine: calculatedCaffeine
+                    });
+                }
+
+                user.calendarHistory[dateKey] = dailyTotalCaffeine;
+                user.detailedLogs[dateKey] = dailyLogs;
+            }
+
+            localStorage.setItem('caffeine_out_users', JSON.stringify(allUsers));
+            alert("🎲 랜덤 데이터 생성이 완료되었습니다! 앱 화면에서 F5를 눌러주세요.");
+        }
+
+        // 🔥 새 기능 1: 특정 타겟 계정 하나만 조각내어 삭제하기
+        function deleteSingleUser() {
+            if(!activeId) return;
+            if(!confirm(`⚠️ 경고: 정말로 '${activeId}' 사용자의 모든 계정 데이터를 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.`)) return;
+
+            delete allUsers[activeId];
+            localStorage.setItem('caffeine_out_users', JSON.stringify(allUsers));
+            
+            // 현재 활성화된 세션 ID와 일치할 경우 세션도 끊어버림
+            const activeSession = localStorage.getItem('caffeine_out_active_session');
+            if(activeSession === activeId) {
+                localStorage.removeItem('caffeine_out_active_session');
+            }
+
+            alert(`🗑️ '${activeId}' 계정이 영구 삭제되었습니다.`);
+            document.getElementById('targetId').value = "";
+            resetSections();
+        }
+
+        // 🔥 새 기능 2: 전체 로컬 데이터 마스터 포맷 (초기화)
+        function resetAllApplicationData() {
+            if(!confirm("🚨🚨🚨 위험: 카페아웃의 모든 가입된 회원 계정과 축적된 데이터베이스를 '전체 삭제'하시겠습니까?")) return;
+            if(!confirm("정말로 포맷하십니까? 앱의 회원가입 화면부터 완전히 깨끗한 처음 상태로 되돌아갑니다.")) return;
+
+            // 관련 키 전부 날리기
+            localStorage.removeItem('caffeine_out_users');
+            localStorage.removeItem('caffeine_out_active_session');
+
+            alert("💥 모든 데이터베이스가 청소 및 영구 공장 초기화되었습니다!\n카페아웃 메인 앱 화면을 새로고침하시면 완전 초기 첫 화면으로 로드됩니다.");
+            resetSections();
+            document.getElementById('targetId').value = "";
+        }
+    </script>
+</body>
+</html>
